@@ -27,7 +27,7 @@ curl -fsSL https://www.musicraft.ai/api/developers/skill.md \
 
 | Skill | Path | Description |
 |---|---|---|
-| `musicraft-api` | [`skills/musicraft-api`](skills/musicraft-api/SKILL.md) | Developer API integration for AI Voice Changer (built-in voices or 3–15s reference clips) and Sheet Music Scanner (PDF and multi-page photo OMR to MusicXML, MIDI, and MP3 audio preview), including direct pre-signed uploads, HMAC-SHA256 webhook verification, tiered concurrency, and error handling. |
+| `musicraft-api` | [`skills/musicraft-api`](skills/musicraft-api/SKILL.md) | Developer API integration for AI Voice Changer (built-in voices or 3–15s reference clips), Sheet Music Scanner (PDF and photo OMR to MusicXML/MIDI), Audio to MIDI (63-instrument polyphonic transcription), and Music to Sheet (audio/video to MusicXML + MIDI), including direct pre-signed uploads, HMAC-SHA256 webhook verification, tiered concurrency, and error handling. |
 
 ## Repository Structure
 
@@ -39,6 +39,7 @@ curl -fsSL https://www.musicraft.ai/api/developers/skill.md \
 │   └── musicraft-api/
 │       ├── SKILL.md
 │       └── references/
+│           ├── instruments.md
 │           └── webhooks-and-errors.md
 ├── LICENSE
 └── README.md
