@@ -52,7 +52,7 @@ curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/references/webh
 ## Prerequisites
 
 1. **API Wallet & Billing**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing) (only optional Auto-Reload requires a saved card). Top-ups are generally non-refundable in cash; see the [refund policy](https://www.musicraft.ai/refund) for earlier purchases, statutory rights, and billing reviews. Audio jobs enforce a 60-second minimum, then bill per second rounded up; scans bill per recognized page. Processing requires enough funds for the full request.
-2. **Uploads & Retention**: Direct uploads are free when your balance covers the cheapest minimum job allowed by your key, expire after 24 hours, and can be deleted earlier via `DELETE /v1/uploads/{upload_id}`. Completed job outputs expire after 3 days and can be erased early via `DELETE /v1/jobs/{job_id}/files`.
+2. **Uploads & Retention**: Direct uploads are free when your balance covers the cheapest minimum job allowed by your key for that file type, expire after 24 hours, and can be deleted earlier via `DELETE /v1/uploads/{upload_id}`. Completed job outputs expire after 3 days and can be erased early via `DELETE /v1/jobs/{job_id}/files`.
 3. **API Key**: Create a scoped API key (`mc_live_...`) in the [MusiCraft Developer Console](https://www.musicraft.ai/api/console).
 4. **Environment Variables**: Export your key in your shell or project environment (plus `MUSICRAFT_WEBHOOK_SECRET` if verifying incoming webhooks):
 

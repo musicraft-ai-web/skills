@@ -14,7 +14,7 @@ Asynchronous REST API for AI Voice Changer, Sheet Music Scanner, Audio to MIDI, 
 ## Prerequisites & Authentication
 
 - **Base URL**: `https://api.musicraft.ai` · **Portal**: `https://www.musicraft.ai/api` · **OpenAPI 3.1**: `https://www.musicraft.ai/api/developers/openapi.json`
-- **Funding**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing). Only optional Auto-Reload requires a saved card. Uploads are free when your balance covers the cheapest minimum job allowed by your key ($0.01 scanner, $0.03 Voice Changer / Audio to MIDI, $0.04 Music to Sheet).
+- **Funding**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing). Only optional Auto-Reload requires a saved card. Uploads are free when your balance covers the cheapest minimum job allowed by your key for that file type ($0.01 sheet PDF/images with scanner scope; $0.03 audio/video with Voice Changer / Audio to MIDI scope, or $0.04 Music to Sheet scope only).
 - **Auth Header** (either accepted): `Authorization: Bearer mc_live_...` or `X-API-Key: mc_live_...`
 - **Secrets**: Read from `MUSICRAFT_API_KEY` (and `MUSICRAFT_WEBHOOK_SECRET` for webhooks); never hardcode secrets.
 - **Idempotency**: Pass `Idempotency-Key: <unique-id>` (`^[A-Za-z0-9_.:-]{1,128}$`) on `POST` job submissions. Persist one unique key per logical job in your job state before sending; reuse it only with the same endpoint and input.
