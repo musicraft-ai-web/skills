@@ -1,119 +1,106 @@
 ---
 name: musicraft-api
-description: Integrate and call the Musicraft Developer API (https://api.musicraft.ai) for AI Voice Changer (singing and speech voice conversion with built-in public voices or 3–15s reference clips), Sheet Music Scanner (PDF and photo OMR to MusicXML, MIDI, and MP3 audio preview), Audio to MIDI (polyphonic multi-instrument audio/video to MIDI), and Music to Sheet (audio/video to MusicXML sheet music and MIDI). Use whenever a user asks to convert vocals/songs/speech via API, list Musicraft public voices, scan sheet music PDFs or photos, transcribe audio or video into MIDI or MusicXML sheet music, write Musicraft API client code, upload local media via /v1/uploads, verify Musicraft webhooks, handle job polling or errors, or check API wallet balance and concurrency limits.
+description: Integrate the MusiCraft Developer API for AI Voice Changer, Sheet Music Scanner, Audio to MIDI, and Music to Sheet. Use when converting voices, scanning sheet music PDFs or photos, transcribing audio or video to MIDI or MusicXML, uploading local media, polling jobs, verifying webhooks, or checking API balance.
+license: MIT
+metadata:
+  author: MusiCraft
+  version: "1.0"
 ---
 
-# Musicraft Developer API
+# MusiCraft Developer API
 
-Asynchronous AI Voice Changer, Sheet Music Scanner, Audio to MIDI, and Music to Sheet REST API backed by an isolated pay-as-you-go USD balance.
+Asynchronous REST API for AI Voice Changer, Sheet Music Scanner, Audio to MIDI, and Music to Sheet backed by an isolated pay-as-you-go USD wallet.
 
 ## Prerequisites & Authentication
 
-- **Base URL**: `https://api.musicraft.ai`
-- **Developer Portal**: `https://www.musicraft.ai/api`
-- **OpenAPI 3.1 Spec**: `https://www.musicraft.ai/api/developers/openapi.json`
-- **API Balance Required**: Activate your API wallet at `https://www.musicraft.ai/api/billing` ($1.00 free trial credit on $0 non-prepaid card check, or top up from $5). Both job submissions and `POST /v1/uploads` require an available balance of at least `$0.01`.
-- **Auth Header** (either accepted):
-  - `Authorization: Bearer mc_live_...`
-  - `X-API-Key: mc_live_...`
-- **Env Vars**: Read from `MUSICRAFT_API_KEY` (and `MUSICRAFT_WEBHOOK_SECRET` if verifying webhooks); never hardcode secrets in source code.
-- **Idempotency**: Pass `Idempotency-Key: <unique-id>` (`^[A-Za-z0-9_.:-]{1,128}$`) on `POST` job submissions so retries never duplicate jobs or double-charge.
+- **Base URL**: `https://api.musicraft.ai` · **Portal**: `https://www.musicraft.ai/api` · **OpenAPI 3.1**: `https://www.musicraft.ai/api/developers/openapi.json`
+- **Funding**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing). Only optional Auto-Reload requires a saved card. Uploads are free when your balance covers the cheapest minimum job allowed by your key ($0.01 scanner, $0.03 Voice Changer / Audio to MIDI, $0.04 Music to Sheet).
+- **Auth Header** (either accepted): `Authorization: Bearer mc_live_...` or `X-API-Key: mc_live_...`
+- **Secrets**: Read from `MUSICRAFT_API_KEY` (and `MUSICRAFT_WEBHOOK_SECRET` for webhooks); never hardcode secrets.
+- **Idempotency**: Pass `Idempotency-Key: <unique-id>` (`^[A-Za-z0-9_.:-]{1,128}$`) on `POST` job submissions. Persist one unique key per logical job in your job state before sending; reuse it only with the same endpoint and input.
 
-## Endpoint Decision Matrix
+## Workflow & Endpoints
 
-All submission endpoints return `202 Accepted` with a job object containing `id` (`"job_..."`). Poll `GET /v1/jobs/{job_id}` or supply `webhook_url`.
+1. Submit via `POST` -> `202 Accepted` (or `200` on terminal replay). Save `id` before polling `Location` (`GET /v1/jobs/{job_id}` on the same API origin) with the same auth header, or pass `webhook_url`.
+2. Honor `Retry-After` on submission, pending polls, and `429` throttling; resume polling the saved `id` with backoff after transient network errors.
+3. Always inspect `status` even on HTTP `200`. On `completed`, check `output.expired` and `output.missing_files`, then download present signed URLs without forwarding API credentials. On `failed`, inspect `error` and never silently resubmit.
+4. Quick smoke test: run `POST /v1/audio-to-midi` with `end_time: 20` ($0.03 for a 20-second clip due to the 60s minimum) before processing full-length audio.
 
 | Capability | Method & Path | Price | Primary Outputs |
 |---|---|---|---|
-| Convert singing or speech voice | `POST /v1/voice-changer` | $0.03 / min | `audio` (mix or vocal), `vocal` (dry vocal when `extract_song_vocal: true`), `output_format`, `duration_seconds` |
-| List built-in public voices | `GET /v1/voice-changer/voices` | Free | `data[]` (`id`, `name`, `category`, `description`, `preview_url`) |
-| Scan sheet music PDF or photos | `POST /v1/sheet-music-scanner` | $0.01 / page | `musicxml`, `midi`, `audio`, `duration_seconds`, `tempo_bpm`, `page_count`, `recognized_pages`, `failed_pages` |
-| Transcribe audio/video to multi-track MIDI | `POST /v1/audio-to-midi` | $0.03 / min | `performance_midi`, `quantized_midi`, `preview_synth`, `preview_mix`, `instruments`, `loudness` (plus `instrument_previews` when enabled) |
-| Transcribe audio/video to MusicXML sheet music + MIDI | `POST /v1/music-to-sheet` | $0.04 / min | `musicxml`, `performance_midi`, `quantized_midi`, `preview_synth`, `preview_mix`, `instruments`, `loudness` (plus `instrument_previews` when enabled) |
-| Request pre-signed direct file upload | `POST /v1/uploads` | Free (balance >= $0.01) | `upload_id`, `upload_url`, `upload_headers` |
-| Delete temporary uploaded file | `DELETE /v1/uploads/{upload_id}` | Free | `{ upload_id, deleted, purged_at }` |
-| Poll job status & signed download URLs | `GET /v1/jobs/{job_id}` | Free | Job object (`queued` / `processing` / `completed` / `failed`) |
-| Immediately erase hosted job outputs | `DELETE /v1/jobs/{job_id}/files` | Free | `{ id, deleted_files, purged_at }` |
-| List recent jobs | `GET /v1/jobs` | Free | `{ data: Job[] }` |
-| Check wallet balance & concurrency tier | `GET /v1/account/balance` | Free | USD balance, reserved funds, active jobs, tier limit |
+| Voice conversion | `POST /v1/voice-changer` | $0.03 / min | `audio`, `vocal` (when `extract_song_vocal: true`), `output_format`, `duration_seconds` |
+| List built-in voices | `GET /v1/voice-changer/voices` | Free (`voice-changer` scope) | `data[]` (`id`, `name`, `category`, `description`, `avatar_url`, `preview_url`, `preview_duration_seconds`) |
+| Scan sheet PDF / photos | `POST /v1/sheet-music-scanner` | $0.01 / page | `musicxml`, `midi` (nullable), `audio` (nullable), `duration_seconds`, `tempo_bpm`, `page_count`, `recognized_pages`, `failed_pages` |
+| Audio/video to MIDI | `POST /v1/audio-to-midi` | $0.03 / min | `performance_midi`, `quantized_midi`, `preview_synth`, `preview_mix`, `instruments`, `loudness` |
+| Audio/video to MusicXML | `POST /v1/music-to-sheet` | $0.04 / min | `musicxml`, `performance_midi`, `quantized_midi`, `preview_synth`, `preview_mix`, `instruments`, `loudness` |
+| Pre-signed upload | `POST /v1/uploads` | Free (`201 Created`) | `upload_id`, `upload_url`, `upload_headers` |
+| Delete temp upload | `DELETE /v1/uploads/{upload_id}` | Free (idempotent) | `{ upload_id, deleted, purged_at }` |
+| Poll job status | `GET /v1/jobs/{job_id}` | Free | Job object (`queued` / `processing` / `completed` / `failed`) |
+| Erase job outputs early | `DELETE /v1/jobs/{job_id}/files` | Free (idempotent) | `{ id, deleted_files, purged_at }` |
+| List jobs | `GET /v1/jobs` | Free | `{ data: Job[], has_more, next_cursor }` |
+| Wallet balance & tier | `GET /v1/account/balance` | Free | Balance, reserved funds, active jobs, concurrency tier |
 
-## Request Parameters & Strict Guardrails
+- **Pagination & Scopes**: Send `next_cursor` as `cursor` with the same key and filters (`endpoint`, `status`, `limit` 1–100, default 25) until `has_more` is `false`. Job read, list, and file-erasure routes enforce endpoint scopes.
+- **Rate Limits**: Per-key limits allow **60 submissions/min** (`POST` jobs and `POST /v1/uploads`) and **120 reads/min** (`GET` and `DELETE`). Honor `Retry-After` on any `429`.
 
-All `POST` endpoints accept JSON (`Content-Type: application/json`, max 256 KiB). **Unknown or unsupported parameters are strictly rejected with `422 invalid_request`.**
+## Request Parameters & Guardrails
+
+All `POST` bodies must be JSON (`Content-Type: application/json`, max 256 KiB jobs, 64 KiB uploads). **Unknown parameters return `422 invalid_request`.** URLs must be public `http://` or `https://` (`https://` for `webhook_url`), max 2048 chars, default ports (`80`/`443`), no credentials, and public hosts (redirect & fetch rules in `references/webhooks-and-errors.md`).
+
+- **Shared audio options** (Voice Changer, Audio to MIDI, Music to Sheet):
+  - `source_audio` (required): public URL or `upl_...` upload ID (max 60 min / 3600s, max 1 GiB).
+  - `output_format`: `"mp3"` (default), `"wav"` / `"wav-32"` (Float32), `"wav-16"` (PCM16), or `"flac"` (on transcription jobs, check `output.preview_source_encodings` for original WAV encoding).
+  - `start_time` / `end_time` (optional seconds, `end_time - start_time >= 1`, max 3600s): `output.source_audio` is included for clipped audio or video inputs; `output.clip` is included only when `start_time` or `end_time` is supplied.
+  - `webhook_url`: optional public `https://` URL.
 
 ### 1. Direct File Upload (`POST /v1/uploads`)
 
-- Send `{ "filename": "song.mp3", "size_bytes": 1234567 }` (optional `content_type`).
-- Supported extensions & size caps:
-  - Audio / video (`mp3`, `wav`, `flac`, `m4a`, `mp4`, `mov`, `mkv`, `webm`): max **1 GiB**.
-  - Sheet music PDF (`pdf`): max **50 MiB**.
-  - Sheet music images (`png`, `jpg`, `jpeg`): max **15 MiB**.
-- `PUT` raw binary bytes directly to `upload_url`, **forwarding `upload_headers` (`Content-Type` and `Content-Length`) verbatim** within 15 minutes. Never send base64 files in JSON.
-- On first job submission, the uploaded file is atomically frozen into an immutable copy before verification and processing. Wait for your `PUT` upload to finish before submitting; overwriting the upload URL while a job is verifying returns retryable `422 source_modified`.
-- Scoped API keys (keys restricted to a subset of endpoints) can only submit jobs with or delete uploads created by that same key.
-- Max 50 active uploads per account; auto-purged after 24 hours.
+- Send `{ "filename": "song.mp3", "size_bytes": 1234567 }` (optional `content_type`). Returns `201 Created`.
+- Caps: audio/video (`mp3`, `wav`, `flac`, `m4a`, `mp4`, `mov`, `mkv`, `webm`) max **1 GiB**; PDF (`pdf`) max **50 MiB**; images (`png`, `jpg`, `jpeg`) max **15 MiB**.
+- `PUT` raw bytes to `upload_url` within 15 minutes, forwarding `upload_headers` verbatim. **Do not send your API key (`Authorization` or `X-API-Key`) to `upload_url`.** Never send base64 in JSON.
+- Wait for `PUT` to finish before submitting; modifying an upload during verification returns retryable `422 source_modified`.
+- Scoped keys can upload only file types matching their allowed endpoints and use/delete only their own uploads.
+- Uploads expire after **24 hours**; `DELETE /v1/uploads/{upload_id}` is idempotent and blocks new uses immediately. On `429 upload_quota_exceeded`, process existing uploads or wait for `Retry-After` (deletion does not reset this limit).
 
 ### 2. AI Voice Changer (`POST /v1/voice-changer`)
 
-- **`source_audio`** (required): Public `http://` / `https://` URL (max 60 min / 3600s, max 1.5 GiB; private IPs rejected) OR `upl_...` upload ID from `POST /v1/uploads` (max 1 GiB). URL vs upload ID is detected automatically.
-- **Reference voice** (provide exactly one):
-  - `voice_id`: UUID from `GET /v1/voice-changer/voices` (optional `?category=` filter: `singers`, `anime_cartoon`, `games`, `movies_tv`, `creators`, `narrators`, `memes`; all built-in voices work for both singing and speech).
-  - `reference_voice`: Public HTTP(S) URL OR `upl_...` upload ID for a 3–15s reference audio/video clip (clips > 15s use the first 15s).
-- **Form-aligned options**:
-  - `extract_song_vocal` (boolean, default `true`): Extract song vocals before converting and remix with accompaniment. When `true`, completed outputs return both `output.audio` (final mix) and `output.vocal` (converted dry vocal). Set `false` for dry vocals or speech (returns `output.audio`).
-  - `pitch_shift` (`"auto"` or number in `[-12, 12]`, default `"auto"`): Automatic pitch alignment or explicit semitone shift (`0` = no shift).
-  - `enhance_reference_voice` (boolean, default `true`): Clean noise and reverb from the reference clip before timbre extraction.
-  - `add_reverb` (boolean, default `true`): Add adaptive vocal reverb to the converted mix (when `extract_song_vocal: true`).
-  - `output_format` (`"mp3" | "wav" | "wav-16" | "wav-32" | "flac"`, default `"mp3"`): `wav-16` returns 16-bit PCM WAV; `wav` / `wav-32` return 32-bit float WAV.
-  - `start_time` / `end_time` (optional numbers in seconds): Clip window (`end_time - start_time >= 1`, max 3600s). When clipping or video input is used, completed outputs also include `output.source_audio` and `output.clip`.
-  - `webhook_url` (optional public `https://` URL).
+- Reference voice (exactly one): `voice_id` (UUID from `GET /v1/voice-changer/voices`, optional `?category=`: `singers`, `anime_cartoon`, `games`, `movies_tv`, `creators`, `narrators`, `memes`) OR `reference_voice` (3–15s URL or `upl_...`; clips > 15s use the first 15s).
+- Options: `extract_song_vocal` (default `true`, returns `output.audio` mix + `output.vocal` dry vocal; `false` for speech/dry vocals returns `output.audio`), `pitch_shift` (`"auto"` or `[-12, 12]`, default `"auto"`), `enhance_reference_voice` (default `true`), `add_reverb` (default `true`).
 
 ### 3. Sheet Music Scanner (`POST /v1/sheet-music-scanner`)
 
-- **Input mode** (strictly mutually exclusive — provide either `input_pdf` OR `input_images`):
-  - **Single PDF (`input_pdf`)**: Public HTTP(S) URL or `upl_...` upload ID of a single PDF (max 50 MiB).
-    - Optionally pass `pages` as a 1-based string selector supporting single pages, lists, ranges, and composite combinations (e.g. `"2"`, `"1,2,3"`, `"1,3-5"`, `"1,2-4,7"`; max 20 pages; defaults to pages 1–20).
-  - **One or more score images (`input_images`)**: Array of 1–20 ordered PNG/JPEG images (max 15 MiB each). Each item may be a public HTTP(S) URL or a `upl_...` image upload ID. (`pages` is not accepted with `input_images`.)
-- `webhook_url` (optional public `https://` URL).
-- **Outputs**: `output.musicxml`, `output.midi`, `output.audio` (MP3 preview), `output.duration_seconds`, `output.tempo_bpm`, `output.page_count`, `output.recognized_pages`, `output.failed_pages`, `output.expires_at`.
-- **Partial-page billing**: Only `recognized_pages` are charged ($0.01/page); failed pages are automatically refunded on settlement.
+- Mutually exclusive input: `input_pdf` (single PDF URL or `upl_...`, max 50 MiB; optional 1-based `pages` selector like `"2"`, `"1,3-5"`, `"1,2-4,7"`, max 20 pages, default 1–20) OR `input_images` (1–20 ordered PNG/JPEG URLs or `upl_...`, max 15 MiB each; `pages` rejected with `input_images`). Optional `webhook_url`.
+- Only `recognized_pages` are billed ($0.01/page); unused holds release to the wallet.
 
 ### 4. Audio to MIDI (`POST /v1/audio-to-midi`) & Music to Sheet (`POST /v1/music-to-sheet`)
 
-- **`source_audio`** (required): Public `http://` / `https://` URL (max 60 min / 3600s, max 1.5 GiB; private IPs rejected) OR `upl_...` upload ID from `POST /v1/uploads` (max 1 GiB). URL vs upload ID is detected automatically.
-- **`instruments`** (optional `string[]`, 1–16 unique slugs): Omit or pass `null` for automatic instrument detection. When provided, use canonical slugs from `references/instruments.md` (63 instruments across 9 families).
-- **`instrument_previews`** (optional boolean, default `false`): Set `true` to synthesize and return isolated per-instrument preview URLs under `output.instrument_previews`. Leave `false` when you do not need isolated audio tracks so jobs complete faster.
-- **`lyrics_title`** (`/v1/music-to-sheet` only, optional string, max 256 chars): Song title (`"Artist - Song Title"`) for synchronized vocal lyrics alignment in MusicXML. Pass `""` to auto-match from embedded audio metadata tags, or omit/`null` to disable. Never pass `lyrics_title` to `/v1/audio-to-midi`.
-- **`output_format`** (`"mp3" | "wav" | "wav-16" | "wav-32" | "flac"`, default `"mp3"`): Encoding for synthesized preview audio (`preview_synth`, `preview_mix`, `instrument_previews`).
-- **`start_time` / `end_time`** (optional numbers in seconds): Clip window (`end_time - start_time >= 1`, max 3600s). When clipping or video input is used, completed outputs also include `output.source_audio` and `output.clip`.
-- **`webhook_url`** (optional public `https://` URL).
-- **Outputs**: `output.performance_midi`, `output.quantized_midi`, `output.preview_synth`, `output.preview_mix`, `output.instruments`, `output.loudness`, `output.duration_seconds`, `output.output_format`, `output.expires_at` (plus `output.musicxml` on `/v1/music-to-sheet`, and `output.instrument_previews` when requested).
+- `instruments` (optional `string[]`, 1–16 unique canonical `snake_case` slugs): omit or `null` for auto-detection; read `references/instruments.md` first.
+- `instrument_previews` (default `false`): set `true` to return isolated per-instrument URLs under `output.instrument_previews`.
+- `lyrics_title` (`/v1/music-to-sheet` only, max 256 chars): `"Artist - Song Title"` for vocal lyrics in MusicXML, `""` for embedded audio tags, or omit/`null` to disable.
 
-## Webhook Verification (HMAC-SHA256)
+## Webhooks
 
-- **Headers**: `X-Musicraft-Event` (`job.completed` | `job.failed`), `X-Musicraft-Job-Id` (`job_...`), `X-Musicraft-Delivery-Attempt` (`1`–`5`), `X-Musicraft-Signature: t=<unix_sec>,v1=<hex_hmac>`.
-- **Signature**: Compute `HMAC-SHA256(secret, "${t}.${rawBody}")` using your Console webhook secret (`whsec_...`) with constant-time comparison. During 24-hour secret rotation, multiple `v1=` signatures may be present; accept if any matches, and verify `t` is within 5 minutes.
-- **Delivery**: 10-second timeout per attempt, up to 5 attempts with exponential backoff (`30s`, `120s`, `600s`, `1800s`), no 3xx redirects; deduplicate by `(X-Musicraft-Job-Id, X-Musicraft-Event)`.
+- Payload: `{ event, created_at, data: Job }`. Verify first, then read `data.id` and `data.output` (direct polls use `id` and `output`).
+- Verify `X-Musicraft-Signature` (`t=<unix_sec>,v1=<hex_hmac>`) via `HMAC-SHA256(secret, "${t}.${rawBody}")` over raw bytes with constant-time comparison, a 5-minute window, and multi-`v1=` support during 24-hour rotation.
+- Acknowledge with `2xx` (no redirects followed) and deduplicate by `(X-Musicraft-Job-Id, X-Musicraft-Event)`. Full retry/resend details and hardened Node.js/Python verifiers are in `references/webhooks-and-errors.md`.
 
 ## Billing, Concurrency & Retention
 
-- **Free Trial Credit**: New accounts receive **$1.00 in free API trial credit** after a $0 non-prepaid card check at `https://www.musicraft.ai/api/billing` (one claim per card/account/email; excluded from concurrency tier totals).
-- **Billing & Auto-Reload**: Duration-billed endpoints — Voice Changer ($0.03/min), Audio to MIDI ($0.03/min), and Music to Sheet ($0.04/min) — all enforce a 20s minimum then bill in 10s increments; Sheet Music Scanner ($0.01/page) bills per recognized page. Funds are reserved upfront and settled against independently verified output duration or recognized pages on completion — unused reserves and failed jobs are refunded automatically. If actual settled usage exceeds the initial hold and drives the wallet negative, new submissions are blocked with `402 insufficient_balance` until topped up. Balances never expire; manual top-ups from $5 or optional threshold Auto-Reload (up to 5/day).
-- **Account-Level Concurrency Tiers** (by lifetime valid top-ups; `202` and `429` responses include `X-Concurrency-Limit`, `X-Concurrency-Active`, `X-Concurrency-Tier`):
-- < $50 -> **1** concurrent in-flight job
-- $50+ -> **3** concurrent in-flight jobs
-- $200+ -> **5** concurrent in-flight jobs
-- $500+ -> **10** concurrent in-flight jobs
-- **Result Hosting & Erasure**: Signed download URLs expire after **3 days** and are purged automatically. To erase files early, call `DELETE /v1/jobs/{job_id}/files` after the job reaches `completed` or `failed` (calling while in flight returns `409 job_not_finished`).
+- Top-ups are generally non-refundable in cash; statutory rights apply and unusual charges can be reviewed (earlier purchases keep original terms). See the [refund policy](https://www.musicraft.ai/refund) and [terms](https://www.musicraft.ai/terms).
+- **Audio reservations & verification**: Audio jobs reserve the estimated cost when known or the minimum when duration is unknown, and verify input duration asynchronously on all audio jobs before processing starts. Processing runs only if wallet balance and key monthly allowance cover the full selection; audio is never shortened automatically. Unverifiable duration fails with `invalid_input_media`. On legacy jobs, inspect `billing.processing_limit_sec` and warn if `billing.possibly_truncated` is `true`.
+- **Settlement & Auto-Reload**: Duration endpoints ($0.03/min Voice Changer & Audio to MIDI, $0.04/min Music to Sheet) bill a 60s minimum, then per second rounded up; Sheet Music Scanner bills $0.01/recognized page. Unused holds release on completion; full holds release on failure. Balances never expire. Optional Auto-Reload charges the saved card when `balance + reserved < threshold` ($2–$500 threshold, $10–$1,000 reload, max 5 per rolling 24h; disable any time in Billing).
+- **Concurrency Tiers** (by lifetime valid top-ups; `X-Concurrency-Limit`, `X-Concurrency-Active`, `X-Concurrency-Tier`): < $50 -> **1**, $50+ -> **3**, $200+ -> **5**, $500+ -> **10** concurrent jobs.
+- **Retention & Erasure**: Signed URLs expire after **3 days** and are purged automatically. Erase early with idempotent `DELETE /v1/jobs/{job_id}/files` once finished (`409 job_not_finished` while in flight). Never auto-resubmit when `output.expired` is `true`.
 
-## Error Handling & Retries
+## Error Handling Summary
 
-- Sync and async failures share `{ error: { code, message, retryable, stage, details } }`. Always branch on `error.code` and `error.retryable`.
-- Retry `429 concurrency_limit_exceeded` / `rate_limit_exceeded` after `Retry-After`; retry `503 service_unavailable` with the same `Idempotency-Key`; retry `422 source_modified` once your upload `PUT` completes.
-- On `502 processing_uncertain`, do **not** blindly resubmit — inspect `error.details.job_id` and poll `GET /v1/jobs/{job_id}` (the job and reservation remain open for callback reconciliation or automatic refund after 15 minutes).
-- Do not retry `400`, `401`, `402`, `403`, `404`, `409`, or non-retryable `422` responses without fixing the input, scope, or wallet issue.
+- Sync and async failures share `{ error: { code, message, retryable, stage?, details? } }`. Branch on `error.code` and `error.retryable`.
+- After a lost response or retryable error without a job ID (`429`, `503`, `422 source_modified`, transient `422 input_source_unreachable`), honor `Retry-After` and retry with the same `Idempotency-Key` and payload.
+- On `502 processing_uncertain`, poll `GET /v1/jobs/{job_id}` using `error.details.job_id`; do not resubmit.
+- When `error.details.retry_with_new_key` is `true`, the failed job is terminal and its hold was released; confirm with the user before starting a new job with a fresh `Idempotency-Key`.
+- On `402` or async `insufficient_balance` / `api_key_monthly_limit_exceeded`, read `error.details` (`required_usd`, `available_usd`, `monthly_limit_usd`, `monthly_spent_usd`, `audio_duration_sec`, `max_seconds`, `upload_id`). With user approval, submit a shorter clip (`end_time <= start_time + max_seconds`) using a fresh `Idempotency-Key`.
 
 ## Detailed References
 
-- Full list of 63 valid canonical instrument slugs for `/v1/audio-to-midi` and `/v1/music-to-sheet`: read `references/instruments.md` before populating `instruments`.
-- Full webhook HMAC-SHA256 verification snippets (Node.js & Python) and complete HTTP/async error catalog: read `references/webhooks-and-errors.md`.
+- Supported 63 canonical instrument slugs: `references/instruments.md` (online: `https://www.musicraft.ai/api/developers/references/instruments.md`).
+- Hardened Node.js & Python webhook verifiers and complete HTTP/async error catalog: `references/webhooks-and-errors.md` (online: `https://www.musicraft.ai/api/developers/references/webhooks-and-errors.md`).

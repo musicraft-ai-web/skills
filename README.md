@@ -1,26 +1,30 @@
-# Musicraft Agent Skills
+# MusiCraft Agent Skills
 
-Official Agent Skills for integrating and calling the [Musicraft Developer API](https://www.musicraft.ai/api) from AI coding agents and autonomous workflows.
+Official Agent Skills for integrating and calling the [MusiCraft Developer API](https://www.musicraft.ai/api) from AI coding agents and autonomous workflows.
 
-Compatible with **Claude**, **ChatGPT / Codex**, **Gemini**, **Grok**, **DeepSeek**, **Qwen**, **Cursor**, **GitHub Copilot**, and any agent supporting the open `SKILL.md` specification.
+Compatible with **Claude Code**, **Codex**, **Cursor**, **GitHub Copilot**, **Gemini CLI**, and any agent supporting the open `SKILL.md` specification.
 
 ## Quick Install
 
 ```bash
-npx skills add musicraft-ai-web/skills
+npx skills add MusiCraft-AI/skills
 ```
 
 Or install the API skill directly:
 
 ```bash
-npx skills add musicraft-ai-web/skills --skill musicraft-api
+npx skills add MusiCraft-AI/skills --skill musicraft-api
 ```
 
 ### Direct Download
 
 ```bash
-curl -fsSL https://www.musicraft.ai/api/developers/skill.md \
+curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/skill.md \
   -o .agents/skills/musicraft-api/SKILL.md
+curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/references/instruments.md \
+  -o .agents/skills/musicraft-api/references/instruments.md
+curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/references/webhooks-and-errors.md \
+  -o .agents/skills/musicraft-api/references/webhooks-and-errors.md
 ```
 
 ## Available Skills
@@ -47,9 +51,10 @@ curl -fsSL https://www.musicraft.ai/api/developers/skill.md \
 
 ## Prerequisites
 
-1. Activate your API wallet balance at [Billing & Tiers](https://www.musicraft.ai/api/billing) (claim $1.00 in free trial credit with a $0 non-prepaid card check, or top up from $5). Both processing jobs and local file uploads require an available balance of at least `$0.01`.
-2. Create a scoped API key (`mc_live_...`) in the [Musicraft Developer Console](https://www.musicraft.ai/api/console).
-3. Export it in your shell or project environment (plus `MUSICRAFT_WEBHOOK_SECRET` if verifying incoming webhooks):
+1. **API Wallet & Billing**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing) (only optional Auto-Reload requires a saved card). Top-ups are generally non-refundable in cash; see the [refund policy](https://www.musicraft.ai/refund) for earlier purchases, statutory rights, and billing reviews. Audio jobs enforce a 60-second minimum, then bill per second rounded up; scans bill per recognized page. Processing requires enough funds for the full request.
+2. **Uploads & Retention**: Direct uploads are free when your balance covers the cheapest minimum job allowed by your key, expire after 24 hours, and can be deleted earlier via `DELETE /v1/uploads/{upload_id}`. Completed job outputs expire after 3 days and can be erased early via `DELETE /v1/jobs/{job_id}/files`.
+3. **API Key**: Create a scoped API key (`mc_live_...`) in the [MusiCraft Developer Console](https://www.musicraft.ai/api/console).
+4. **Environment Variables**: Export your key in your shell or project environment (plus `MUSICRAFT_WEBHOOK_SECRET` if verifying incoming webhooks):
 
 ```bash
 export MUSICRAFT_API_KEY="mc_live_your_key_here"
@@ -60,7 +65,10 @@ export MUSICRAFT_WEBHOOK_SECRET="whsec_your_webhook_secret"
 ## Links
 
 - Website: https://www.musicraft.ai
+- GitHub Skills Repository: https://github.com/MusiCraft-AI/skills
+- Skill Markdown: https://www.musicraft.ai/api/developers/skill.md
 - Developer Portal: https://www.musicraft.ai/api
+- API Base URL: https://api.musicraft.ai
 - API Reference: https://www.musicraft.ai/api/docs
 - OpenAPI 3.1 Spec: https://www.musicraft.ai/api/developers/openapi.json
 
