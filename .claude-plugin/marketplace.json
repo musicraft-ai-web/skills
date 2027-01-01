@@ -5,12 +5,12 @@
   },
   "metadata": {
     "description": "Official Agent Skills for the MusiCraft Developer API",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "musicraft-api",
-      "description": "Integrate and call the MusiCraft Developer API (AI Voice Changer, Sheet Music Scanner, Audio to MIDI, and Music to Sheet).",
+      "description": "Integrate and call the MusiCraft Developer API (AI Voice Changer, Sheet Music Scanner, Audio to MIDI, Music to Sheet, and MIDI to Song).",
       "source": "./",
       "strict": false,
       "skills": ["./skills/musicraft-api"]

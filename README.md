@@ -31,7 +31,7 @@ curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/references/webh
 
 | Skill | Path | Description |
 |---|---|---|
-| `musicraft-api` | [`skills/musicraft-api`](skills/musicraft-api/SKILL.md) | Developer API integration for AI Voice Changer (built-in voices or 3–15s reference clips), Sheet Music Scanner (PDF and photo OMR to MusicXML/MIDI), Audio to MIDI (63-instrument polyphonic transcription), and Music to Sheet (audio/video to MusicXML + MIDI), including direct pre-signed uploads, HMAC-SHA256 webhook verification, tiered concurrency, and error handling. |
+| `musicraft-api` | [`skills/musicraft-api`](skills/musicraft-api/SKILL.md) | Developer API integration for AI Voice Changer, Sheet Music Scanner (PDF and photo OMR to MusicXML/MIDI), Audio to MIDI (63-instrument polyphonic transcription), Music to Sheet (audio/video to MusicXML + MIDI), and MIDI to Song (full-song generation from MIDI or scans), including direct pre-signed uploads, HMAC-SHA256 webhook verification, tiered concurrency, and error handling. |
 
 ## Repository Structure
 
@@ -51,8 +51,8 @@ curl -fsSL --create-dirs https://www.musicraft.ai/api/developers/references/webh
 
 ## Prerequisites
 
-1. **API Wallet & Billing**: Use your existing API wallet balance or [top up from $5](https://www.musicraft.ai/api/billing) (only optional Auto-Reload requires a saved card). Top-ups are generally non-refundable in cash; see the [refund policy](https://www.musicraft.ai/refund) for earlier purchases, statutory rights, and billing reviews. Audio jobs enforce a 60-second minimum, then bill per second rounded up; scans bill per recognized page. Processing requires enough funds for the full request.
-2. **Uploads & Retention**: Direct uploads are free when your balance covers the cheapest minimum job allowed by your key for that file type, expire after 24 hours, and can be deleted earlier via `DELETE /v1/uploads/{upload_id}`. Completed job outputs expire after 3 days and can be erased early via `DELETE /v1/jobs/{job_id}/files`.
+1. **API Wallet & Billing**: Use your existing API wallet balance or [top up from $10](https://www.musicraft.ai/api/billing) (prepaid USD balance never expires; only optional Auto-Reload requires a saved card). Lossless WAV and FLAC outputs unlock at **$20+** in cumulative valid API top-ups. Audio jobs enforce a 60-second minimum, then bill per second rounded up; scans bill per recognized page; MIDI to Song holds $0.15 ($0.075 per delivered track). Failed jobs release the full hold. See the [refund policy](https://www.musicraft.ai/refund).
+2. **Uploads & Retention**: Direct uploads are free when your balance covers the cheapest minimum job allowed by your key for that file type, expire after 24 hours, and can be deleted early via `DELETE /v1/uploads/{upload_id}`. Completed job outputs expire after 3 days and can be erased early via `DELETE /v1/jobs/{job_id}/files`.
 3. **API Key**: Create a scoped API key (`mc_live_...`) in the [MusiCraft Developer Console](https://www.musicraft.ai/api/console).
 4. **Environment Variables**: Export your key in your shell or project environment (plus `MUSICRAFT_WEBHOOK_SECRET` if verifying incoming webhooks):
 

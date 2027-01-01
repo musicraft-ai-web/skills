@@ -3,7 +3,7 @@
 Valid values for the optional `instruments` array (1–16 unique instruments per request) on `POST /v1/audio-to-midi` and `POST /v1/music-to-sheet`.
 
 - Omit `instruments` (or pass `null`) for automatic instrument detection. An empty array (`[]`) is rejected with `422 invalid_request`.
-- Pass exact canonical lowercase `snake_case` slugs. Input strings are trimmed, matched case-insensitively, and deduplicated (max **50** items in the input array before deduplication, yielding at most **16** unique instruments).
+- Pass exact canonical lowercase `snake_case` slugs (up to **16** unique instruments per request; trimmed, matched case-insensitively, and deduplicated).
 - Hyphenated or space-separated strings (e.g. `electric-guitar`, `electric guitar`) and other unknown values are rejected with `422 invalid_request` and close-match `suggestions`.
 
 ## Keys (9)
