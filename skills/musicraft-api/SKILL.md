@@ -102,10 +102,10 @@ All `POST` bodies must be JSON (`Content-Type: application/json`, max 256 KiB jo
 
 ## Error Handling Summary
 
-- Sync and async failures share `{ error: { code, message, retryable, stage?, details? } }`. Branch on `error.code` and `error.retryable`.
-- After a lost response or retryable error without a job ID (`429`, `503`, `422 source_modified`, transient `422 input_source_unreachable`), honor `Retry-After` and retry with the same `Idempotency-Key` and payload.
-- On `502 processing_uncertain`, poll `GET /v1/jobs/{job_id}` using `error.details.job_id`; do not resubmit.
-- When `error.details.retry_with_new_key` is `true`, the failed job is terminal and its hold was released; confirm with the user before starting a new job with a fresh `Idempotency-Key`.
+- Sync and async failures share `{ error: { code, message, retryable, stage?, details? } }`. Branch on `error.code`, `error.retryable`, and `error.details.retry_action` (`retry_same_request` | `poll_existing` | `new_operation_after_failure`).
+- After a lost response or retryable error without a job ID (`429`, `503`, `422 source_modified`, transient `422 input_source_unreachable`, or `retry_action: "retry_same_request"`), honor `Retry-After` and retry with the same `Idempotency-Key` and payload.
+- On `502 processing_uncertain` (`retry_action: "poll_existing"`), poll `GET /v1/jobs/{job_id}` using `error.details.job_id`; do not resubmit.
+- When `error.details.retry_with_new_key` is `true` (`retry_action: "new_operation_after_failure"`), the failed job is terminal and its hold was released; confirm with the user before starting a new job with a fresh `Idempotency-Key`.
 - On `402` or async `insufficient_balance` / `api_key_monthly_limit_exceeded`, read `error.details` (`required_usd`, `available_usd`, `monthly_limit_usd`, `monthly_spent_usd`, `audio_duration_sec`, `max_seconds`, `upload_id`). With user approval, submit a shorter clip (`end_time <= start_time + max_seconds`) using a fresh `Idempotency-Key`.
 
 ## Detailed References
